@@ -144,6 +144,7 @@ button{font:inherit;color:inherit}
 .okbtn:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .addset{align-self:flex-start;background:none;border:0;padding:4px 0;color:var(--red);font-weight:600;cursor:pointer;font-size:13px}
 .addset:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.addset.anotar{display:block;margin-top:6px;min-height:36px}
 .sesrow{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:flex;flex-direction:column;gap:6px}
 .sesrow .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .sesrow .ln{font-size:13px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
@@ -1195,11 +1196,18 @@ function tabRutina(c){
         e.como ? h("details",null, h("summary",{text:"Cómo se hace"}), h("p",{text:e.como})) : null,
         safeUrl(e.video) ? h("a",{href:safeUrl(e.video),target:"_blank",rel:"noopener",class:"vid"},"▶ Ver video") : null));
       if (e.registro && (S.owner || S.uid)){
-        /* en la rutina solo se lee: lo de la vez anterior y lo de hoy. Los kilos se anotan en el entreno guiado */
+        /* lo de la vez anterior y lo de hoy; con «✎ Anotar pesos» se cargan los kilos acá mismo, sin abrir el entreno guiado */
         const key = keyOf(S.day,e), prev = prevSes(S.day, key, fecha), hoy = ((getSes(sk)||{}).ej||{})[key];
+        const ab = sk+"|"+key, abierto = !!S.abiertos[ab];
         const lin = (k,t)=>h("div",{class:"prevciclo"}, h("span",{class:"pck",text:k}), h("span",{text:t}));
-        if (prev) card.append(lin("Vez anterior · "+fechaCorta(prev.fecha).replace(/\/\d{4}$/,""), setTxt(prev.ej[key])));
-        if (hoy && hoy.some(x=>x&&(x.kg||x.r))) card.append(lin("Hoy", setTxt(hoy)));
+        if (abierto){
+          card.append(seriesBox(e, key, fecha, sk));
+          card.append(h("button",{class:"addset anotar",type:"button",onclick:()=>{ delete S.abiertos[ab]; rerender(); }},"Cerrar"));
+        } else {
+          if (prev) card.append(lin("Vez anterior · "+fechaCorta(prev.fecha).replace(/\/\d{4}$/,""), setTxt(prev.ej[key])));
+          if (hoy && hoy.some(x=>x&&(x.kg||x.r))) card.append(lin("Hoy", setTxt(hoy)));
+          card.append(h("button",{class:"addset anotar",type:"button",onclick:()=>{ S.abiertos[ab]=true; rerender(); }},"✎ Anotar pesos"));
+        }
       }
       blk.append(card);
     }
