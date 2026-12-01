@@ -192,6 +192,13 @@ button{font:inherit;color:inherit}
 .opson.on{border-color:var(--red);background:var(--red-soft)}
 .daynote .notak{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--muted);margin-bottom:4px}
 .prevciclo{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.anot>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)}
+.anot[open]>summary{margin-bottom:8px}
+.hist{font-size:12px;color:var(--muted)}
+.hist summary{cursor:pointer;font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+.hist ol{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;font-variant-numeric:tabular-nums}
+.hist li{display:flex;gap:10px;align-items:baseline}
+.hist .hf{min-width:44px;font-weight:600}
 .prevciclo .pck{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
 .prog.anterior{opacity:.8;border-style:dashed!important;margin-top:-4px}
 .prog.anterior .name{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
@@ -1195,11 +1202,19 @@ function tabRutina(c){
         e.como ? h("details",null, h("summary",{text:"Cómo se hace"}), h("p",{text:e.como})) : null,
         safeUrl(e.video) ? h("a",{href:safeUrl(e.video),target:"_blank",rel:"noopener",class:"vid"},"▶ Ver video") : null));
       if (e.registro && (S.owner || S.uid)){
-        /* en la rutina solo se lee: lo de la vez anterior y lo de hoy. Los kilos se anotan en el entreno guiado */
+        /* en la rutina: la vez anterior, el historial, lo de hoy y un desplegable para anotar */
         const key = keyOf(S.day,e), prev = prevSes(S.day, key, fecha), hoy = ((getSes(sk)||{}).ej||{})[key];
         const lin = (k,t)=>h("div",{class:"prevciclo"}, h("span",{class:"pck",text:k}), h("span",{text:t}));
         if (prev) card.append(lin("Vez anterior · "+fechaCorta(prev.fecha).replace(/\/\d{4}$/,""), setTxt(prev.ej[key])));
+        const hist = histEx(key, fecha);
+        if (hist.length>1) card.append(h("details",{class:"hist"}, h("summary",{text:"Historial · "+hist.length+" entrenos"}),
+          h("ol",null, hist.map(v=>h("li",null, h("span",{class:"hf",text:fechaHist(v.fecha)}), h("span",{text:setTxt(v.ej[key])}))))));
         if (hoy && hoy.some(x=>x&&(x.kg||x.r))) card.append(lin("Hoy", setTxt(hoy)));
+        /* desplegable para anotar desde la rutina (cerrado salvo que se esté usando) */
+        const ak=sk+"|"+key, abierto=!!(S.anot[ak]||S.abiertos[ak]);
+        card.append(h("details",{class:"anot",open:abierto,ontoggle:ev=>{ const dt=ev.target; S.anot[ak]=dt.open;
+            if (dt.open && !dt.querySelector(".series")) dt.append(seriesBox(e,key,fecha,sk)); }},
+          h("summary",{text:"✎ Anotar pesos"}), abierto?seriesBox(e,key,fecha,sk):null));
       }
       blk.append(card);
     }
@@ -1218,7 +1233,7 @@ function opcionesEntreno(){
     h("div",{class:"opsons"}, op("musica","Suave","No corta tu música. Con el iPhone en silencio no suena."), op("fuerte","Fuerte","Suena aunque el iPhone esté en silencio. Pausa la música.")));
 }
 /* ===== experiencia del alumno: hoy, récords y festejo ===== */
-S.festejado={};
+S.festejado={}; S.anot={};
 const DSEM=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
 function lunesDe(iso){ const d=parseFecha(iso)||new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d; }
 function entrenoEn(iso){ return Object.values(S.ses[S.cid]||{}).some(x=>x&&x.fecha===iso&&(x.hecho||Object.values(x.ej||{}).some(a=>(a||[]).some(st=>st&&(st.kg||st.r))))); }
@@ -1444,6 +1459,12 @@ function prevSes(di, key, antesDe){
   }
   return best || otro;
 }
+/* todas las veces que anotó ese ejercicio antes de la fecha que se está viendo, de la más nueva a la más vieja */
+function histEx(key, antesDe){
+  return Object.values(S.ses[S.cid]||{}).filter(v=>v && v.fecha<antesDe && (v.ej||{})[key] && v.ej[key].some(x=>x&&(x.kg||x.r)))
+    .sort((a,b)=>a.fecha<b.fecha?1:a.fecha>b.fecha?-1:0);
+}
+function fechaHist(iso){ const d=parseFecha(iso); if(!d) return ""; return d.getDate()+"/"+(d.getMonth()+1)+(d.getFullYear()===new Date().getFullYear()?"":"/"+String(d.getFullYear()).slice(2)); }
 const setTxt = a => (a||[]).filter(x=>x&&(x.kg||x.r)).map(x=>(x.kg||"–")+" kg × "+(x.r||"–")).join(" · ");
 async function flush(status){
   if (!pending) return; if (writing){ timer=setTimeout(()=>flush(status),400); return; }
