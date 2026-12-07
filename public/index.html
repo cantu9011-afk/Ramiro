@@ -946,7 +946,7 @@ function cicloAviso(c){
   if (sem>=Math.min(6,n)) return {fin:false, txt:"Semana "+sem+" de "+n+" · revisar rutina"};
   return null;
 }
-const VERSION_APP="07/12/2026 06:16";
+const VERSION_APP="07/12/2026 06:30";
 /* actualización automática: al volver a la app (y cada 10 min) se fija si hay una versión publicada más nueva.
    Si la hay, recarga sola, salvo en medio de un entreno o mientras se escribe/edita: ahí espera. */
 (function(){
@@ -1295,7 +1295,7 @@ function seriesDia(dia, sk){
 }
 function minutosDia(dia){
   let sgs=300;
-  for (const b of dia.bloques||[]) for (const e of b.ejercicios||[]){ const n=parseInt(e.series,10)||1; sgs+=n*(40+(dzSeg(e.descanso)||30)); }
+  for (const b of dia.bloques||[]) for (const e of b.ejercicios||[]){ const n=parseInt(e.series,10)||1; sgs+=n*(40+(dzSeg(e.descanso)||(/^\s*0/.test(String(e.descanso||""))?10:30))); }   /* descanso 0" (biserie) = 10" de cambio de aparato */
   return Math.max(15, Math.round(sgs/60/5)*5);
 }
 function diaCompleto(dia, sk){ const {tot,hechas}=seriesDia(dia,sk); return tot>0 && hechas>=tot; }
