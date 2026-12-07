@@ -1658,7 +1658,7 @@ function tabDieta(c){
       h("div",{id:"chk-msg",class:"save"})));
   }
   S._resumen = hh=>{ const r=resumen(hh); return {n:r.n,tot:r.tot,kcal:Math.round(r.tt.kcal),obj:o.kcal||0}; };
-  const alu=!S.owner, cards=[]; S.mealOpen=S.mealOpen||{};
+  const alu=!S.owner || !!c.soloEntrenador, cards=[];   /* tu propio plan también se ve como lo ve un alumno */ S.mealOpen=S.mealOpen||{};
   (d.comidas||[]).forEach((m,mi)=>{
     const items=m.items||[], mt=items.reduce((a,i)=>a+(i.kcal||0),0);
     const all = hechos && items.length && items.every((i,ii)=>i._fuera||hechos["m"+mi+"i"+ii]);
