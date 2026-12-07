@@ -90,10 +90,10 @@ button{font:inherit;color:inherit}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
 .tab{min-height:40px;border:0;border-radius:8px;background:none;cursor:pointer;font-family:var(--display);font-weight:700;font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .tab[aria-selected="true"]{background:var(--ink);color:var(--bg)}
-.days{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
-.daychip{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px;cursor:pointer;text-align:left;min-height:44px}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.daychip{min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px;cursor:pointer;text-align:left;min-height:44px}
 .daychip small{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.daychip b{font-family:var(--display);font-size:17px;font-weight:700;text-transform:uppercase}
+.daychip b{font-family:var(--display);font-size:17px;font-weight:700;text-transform:uppercase;line-height:1.15;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .daychip[aria-pressed="true"]{border-color:var(--red);background:var(--red-soft)}
 .daychip[aria-pressed="true"] small{color:var(--red)}
 .block{display:flex;flex-direction:column;gap:8px}
@@ -946,7 +946,7 @@ function cicloAviso(c){
   if (sem>=Math.min(6,n)) return {fin:false, txt:"Semana "+sem+" de "+n+" · revisar rutina"};
   return null;
 }
-const VERSION_APP="07/12/2026 06:30";
+const VERSION_APP="07/12/2026 08:48";
 /* actualización automática: al volver a la app (y cada 10 min) se fija si hay una versión publicada más nueva.
    Si la hay, recarga sola, salvo en medio de un entreno o mientras se escribe/edita: ahí espera. */
 (function(){
