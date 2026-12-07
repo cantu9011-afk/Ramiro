@@ -62,7 +62,7 @@ for (const [cid, c] of Object.entries(clientes)) {
   if (ini && !pausa) { const sem = Math.floor((hoy - ini) / (7 * 864e5)) + 1, fin = new Date(ini.getTime() + n * 7 * 864e5);
     txt += `, semana ${sem} de ${n} (ciclo ${sem > n ? "TERMINADO el " + dm(fin) : "termina el " + dm(fin)})`;
     if (sem > n) out.push(`🔁 Ciclo terminado: ${c.nombre} → armar el ciclo nuevo (cambia el estímulo, no los ejercicios)`);
-    else if (sem >= Math.min(6, n)) out.push(`⏰ ${c.nombre} está en la semana ${sem} de ${n}: revisar la rutina`); }
+    else if (sem >= Math.min(6, n) && c.revisada !== c.fechaInicio) out.push(`⏰ ${c.nombre} está en la semana ${sem} de ${n}: revisar la rutina`); }
   out.push("   · " + txt);
 }
 console.log(`Revisión de la app · ${iso(hoy)}\n` + out.join("\n"));

@@ -942,10 +942,11 @@ function cicloAviso(c){
   const sem=Math.floor((hoy-ini)/(7*86400000))+1, n=nSem(c);
   if (sem<1) return null;
   if (sem>n) return {fin:true, txt:"Ciclo terminado · armar nuevo"};
+  if (c.revisada && c.revisada===c.fechaInicio) return null;   /* ya revisada en este ciclo (revisada = fechaInicio del ciclo) */
   if (sem>=Math.min(6,n)) return {fin:false, txt:"Semana "+sem+" de "+n+" · revisar rutina"};
   return null;
 }
-const VERSION_APP="06/12/2026 22:50";
+const VERSION_APP="07/12/2026 06:16";
 /* actualización automática: al volver a la app (y cada 10 min) se fija si hay una versión publicada más nueva.
    Si la hay, recarga sola, salvo en medio de un entreno o mientras se escribe/edita: ahí espera. */
 (function(){
