@@ -3234,7 +3234,7 @@ function cerrarSerie(desde, len, conPista){
     else if(S.log && S.entreno){ S.mode="finished"; S.porCerrar=true; pistaStop(); render(); return; } /* deja anotar la última serie antes del resumen */
     else { terminarEntreno(); return; }
   } else if(S.done>=S.total){ S.mode="finished"; pistaStop(); render(); return; }
-  else if(pa && !S.fin[qc.biPar]){ const ha=S.hechas[qc.biPar]||0, r=S.rest; cargar(qc.biPar); S.done=Math.min(S.total,ha); S.rest=r; } /* biserie: el descanso corre y después vuelve al primero */
+  else if(pa && !S.fin[qc.biPar]){ const r=S.rest; cargar(qc.biPar); S.done=Math.max(0,Math.min(S.total-1,i0+1)); S.rest=r; } /* biserie: el descanso corre y después vuelve al primero, en la serie que sigue a la que terminaste (los dos van siempre parejos) */
   S.len=len; S.endAt=desde+len*1000; S.mode="rest"; lastBeep=null; presets(); if(conPista) pistaPlay(); render();
 }
 /* ejercicio por tiempo: arranca la serie con su cuenta regresiva y deja el descanso armado en el mismo audio */
@@ -3371,7 +3371,7 @@ function biserieA(){
   S.done=Math.min(S.total,S.done+1); buzz(40);
   S.hechas=S.hechas||{}; S.hechas[ia]=S.done;
   if(S.done>=S.total){ S.fin[ia]=true; }
-  if(qb && !S.fin[ib]){ const hb=S.hechas[ib]||0; cargar(ib); S.done=Math.min(S.total,hb); }
+  if(qb && !S.fin[ib]){ const iA=S.log.i; cargar(ib); S.done=Math.max(0,Math.min(S.total-1,iA)); } /* el segundo hace la misma serie que acabás de terminar del primero */
   else { const n=sigIdx(); if(n<0){ if(S.entreno){ S.mode="finished"; S.porCerrar=true; pistaStop(); logPaint(true); render(); return; } terminarEntreno(); return; } cargar(n); }
   S.mode="idle"; logPaint(true); render();
 }
