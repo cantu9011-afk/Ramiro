@@ -1164,12 +1164,19 @@ function tabRutina(c){
   /* reloj de descansos: lista del día en orden, con series y descanso de cada ejercicio */
   /* modo entreno: todos los ejercicios del día en orden, con todo lo que hace falta para hacerlos desde el reloj */
   const dzCola = [];
-  for (const b of dia.bloques||[]) for (const e of b.ejercicios||[]){
+  for (const b of dia.bloques||[]){ const ejs=b.ejercicios||[];
+    ejs.forEach((e,j)=>{
     const rest = dzSeg(e.descanso), ser = parseInt(e.series,10), key = keyOf(S.day,e);
+    /* biserie: ejercicio con peso y sin descanso seguido de otro con peso en el mismo bloque → se hacen alternados */
+    const sigE = ejs[j+1], ant = dzCola[dzCola.length-1];
+    const biA = !!(e.registro && !(rest>=10) && sigE && sigE.registro && !(ant && ant.biRol==="A" && ant.bloque===(b.bloque||"") && ant.j===j-1));
+    const biB = !!(ant && ant.biRol==="A" && ant.bloque===(b.bloque||"") && ant.j===j-1);
     dzCola.push({nombre:e.nombre, series:ser>0?ser:1, rest:rest>=10?rest:0, reps:String(e.reps||""), id:e.id,
-      anota: !!(e.registro && (S.owner||S.uid)), key, sk, di:S.day, fecha,
+      anota: !!(e.registro && (S.owner||S.uid)), key, sk, di:S.day, fecha, j,
+      biRol: biB ? "B" : biA ? "A" : "", biPar: biB ? dzCola.length-1 : biA ? dzCola.length+1 : -1,
       bloque:b.bloque||"", tempo:e.tempo||"", nota:e.nota||"", como:e.como||"", video:safeUrl(e.video)||"", registro:!!e.registro,
       hecho: !!(puedeAnotar && (e.registro ? exCompleto(e,key,sk) : okEx(sk,key)))});
+    });
   }
   if (dzCola.length){
     const ini = (()=>{ let u=-1; dzCola.forEach((q,i)=>{ if(q.hecho) u=i; }); const n=dzCola.findIndex((q,i)=>i>u); return n<0?0:n; })();
@@ -2740,6 +2747,15 @@ body.dzopen{overflow:hidden}
       </div>
     </section>
     <div class="dzlog" id="dzLog" hidden>
+      <div id="dzLogA" hidden>
+        <div class="dzlog-t"><span class="dzlbl" id="dzLogAT">Anotá la serie 1</span></div>
+        <div class="dzlog-row">
+          <label><span>Kg</span><input id="dzKgA" type="text" inputmode="decimal" autocomplete="off"></label>
+          <label><span>Reps</span><input id="dzRA" type="text" inputmode="numeric" autocomplete="off"></label>
+          <button class="dzrep" id="dzRepA" type="button" aria-label="Repetir lo de la vez anterior">↺</button>
+        </div>
+        <div class="dzlog-st" id="dzLogStA" aria-live="polite"></div>
+      </div>
       <div class="dzlog-t"><span class="dzlbl" id="dzLogT">Anotá la serie 1</span><span class="dzlog-prev" id="dzLogPrev"></span></div>
       <div class="dzlog-row">
         <label><span>Kg</span><input id="dzKg" type="text" inputmode="decimal" autocomplete="off"></label>
@@ -2986,11 +3002,13 @@ function render(){
   $("dzHead").textContent=S.entreno?"Entreno de hoy":"Descansos y series";
   $("dzOkEx").hidden=!(q&&q.anota&&S.mode!=="work"&&S.mode!=="finished");
   const yaHecho=!!(q&&S.fin&&S.fin[S.idx]&&S.mode!=="work"&&S.mode!=="finished"); /* también si volviste a un ejercicio terminado durante un descanso */
-  const sinDesc=q&&!q.rest&&!tw&&S.mode!=="finished"&&!yaHecho;
+  const sinDesc=q&&!q.rest&&!q.anota&&!tw&&S.mode!=="finished"&&!yaHecho;
   if(sinDesc&&S.mode!=="rest"){ $("dzState").textContent=q.registro?"Listo":"Sin descanso"; $("dzSub").textContent=q.series+" × "+q.reps; $("dzTime").textContent="✓"; }
   $("dzReset").textContent=S.queue.length?"Usar reloj libre":"Nuevo ejercicio";
   const nt=$("dzNext"); nt.textContent="";
-  if(q && S.justChanged && S.mode==="rest"){ nt.append("Pasaste al siguiente ejercicio"); }
+  const par=q&&q.biRol?S.queue[q.biPar]:null;
+  if(par && S.entreno && !yaHecho && S.mode!=="finished" && !S.fin[q.biPar]){ nt.append(q.biRol==="A"?"Biserie · después, sin descanso: ":"Biserie · después del descanso volvés a ",Object.assign(document.createElement("b"),{textContent:par.nombre})); }
+  else if(q && S.justChanged && S.mode==="rest"){ nt.append("Pasaste al siguiente ejercicio"); }
   else if(nx && S.done===S.total-1 && S.mode!=="finished"){ nt.append("Después: ",Object.assign(document.createElement("b"),{textContent:nx.nombre})); }
   if(yaHecho){ $("dzState").textContent="Ejercicio completo"; $("dzTime").textContent="✓"; $("dzSub").textContent=S.total+" de "+S.total+" series"; }
   guiadoPaint(q, nx, yaHecho, sinDesc, tw, next);
@@ -3057,14 +3075,17 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("dzSheet").hidd
 /* cierra la serie en curso; "desde" = momento en que arranca el descanso; conPista: arma el audio del descanso (solo con un toque) */
 function cerrarSerie(desde, len, conPista){
   S.justChanged=false;
-  { const q=S.queue[S.idx]; S.log = q && q.anota ? {q, i:S.done} : null; logPaint(true); }
+  const qc=S.queue[S.idx], i0=S.done, pa=qc&&qc.biRol==="B"?S.queue[qc.biPar]:null;
+  S.log = qc && qc.anota ? {q:qc, i:i0} : null; S.logA = pa && pa.anota ? {q:pa, i:i0} : null; logPaint(true);
   S.done=Math.min(S.total,S.done+1); buzz(40);
+  S.hechas=S.hechas||{}; S.hechas[S.idx]=S.done;
   if(S.done>=S.total && S.queue.length){
     S.fin[S.idx]=true; window.__dzMarca&&window.__dzMarca(S.queue[S.idx]); const n=sigIdx();
     if(n>=0){ S.prevQ=S.queue[S.idx]; cargar(n); S.justChanged=true; logPaint(false); }
     else if(S.log && S.entreno){ S.mode="finished"; S.porCerrar=true; pistaStop(); render(); return; } /* deja anotar la última serie antes del resumen */
     else { terminarEntreno(); return; }
   } else if(S.done>=S.total){ S.mode="finished"; pistaStop(); render(); return; }
+  else if(pa && !S.fin[qc.biPar]){ const ha=S.hechas[qc.biPar]||0, r=S.rest; cargar(qc.biPar); S.done=Math.min(S.total,ha); S.rest=r; } /* biserie: el descanso corre y después vuelve al primero */
   S.len=len; S.endAt=desde+len*1000; S.mode="rest"; lastBeep=null; presets(); if(conPista) pistaPlay(); render();
 }
 /* ejercicio por tiempo: arranca la serie con su cuenta regresiva y deja el descanso armado en el mismo audio */
@@ -3084,7 +3105,8 @@ $("dzMain").onclick=()=>{
     if(trabajoAct()){ empezarTrabajo(); return; } /* ejercicio por tiempo: corta el descanso y arranca la serie */
     render(); return; }
   if(S.mode==="idle" && S.fin && S.fin[S.idx]){ const n=sigIdx(); if(n<0) terminarEntreno(); else { cargar(n); S.justChanged=false; logPaint(false); render(); } return; }
-  { const q=S.queue[S.idx]; if(q && !q.rest && !trabajoAct()){ hechoSinDescanso(); return; } }
+  { const q=S.queue[S.idx]; if(q && q.biRol==="A" && q.anota && !trabajoAct()){ biserieA(); return; }
+    if(q && !q.rest && !q.anota && !trabajoAct()){ hechoSinDescanso(); return; } }
   if(trabajoAct()){ empezarTrabajo(); return; }
   cerrarSerie(Date.now(), S.rest, true);
 };
@@ -3141,8 +3163,16 @@ $("dzReset").onclick=()=>{ pistaStop(); S.wEnd=0; S.paused=false; S.entreno=fals
 function logPaint(reset){
   const L=S.log, box=$("dzLog"); box.hidden=!L || !window.__dzSerie; $("dzApp").classList.toggle("logging",!box.hidden);
   if (box.hidden) return;
-  const v=window.__dzSerie(L.q, L.i);
-  $("dzLogT").textContent="Anotá la serie "+(L.i+1)+(L.q!==S.queue[S.idx]?" de "+L.q.nombre:"");
+  const v=window.__dzSerie(L.q, L.i), LA=S.logA&&S.logA.q&&S.logA.q!==L.q?S.logA:null;
+  $("dzLogA").hidden=!LA;
+  if (LA){ const va=window.__dzSerie(LA.q, LA.i), ka=$("dzKgA"), ra=$("dzRA"), rpa=$("dzRepA");
+    $("dzLogAT").textContent="Anotá la serie "+(LA.i+1)+" · "+LA.q.nombre;
+    if (reset || document.activeElement!==ka) ka.value=va.kg; if (reset || document.activeElement!==ra) ra.value=va.r;
+    ka.placeholder="–"; ra.placeholder="–"; rpa.hidden=!(va.pkg||va.pr);
+    rpa.innerHTML="<b>↺</b><span>"+esc((va.pkg||"–")+" kg × "+(va.pr||"–"))+"</span>";
+    rpa.setAttribute("aria-label","Igual que la vez anterior en "+LA.q.nombre+": "+(va.pkg||"–")+" kilos por "+(va.pr||"–"));
+    if (reset) $("dzLogStA").textContent=""; }
+  $("dzLogT").textContent=(LA?"Serie ":"Anotá la serie ")+(L.i+1)+" · "+L.q.nombre;
   $("dzLogPrev").textContent="";
   const kg=$("dzKg"), r=$("dzR");
   if (reset || document.activeElement!==kg) kg.value=v.kg; if (reset || document.activeElement!==r) r.value=v.r;
@@ -3150,7 +3180,7 @@ function logPaint(reset){
   /* lo de la vez anterior va en el botón ↺: si hizo lo mismo, lo toca y se completa */
   const rp=$("dzRep"); rp.hidden=!(v.pkg||v.pr);
   rp.innerHTML="<b>↺</b><span>"+esc((v.pkg||"–")+" kg × "+(v.pr||"–"))+"</span>";
-  rp.setAttribute("aria-label","Igual que la vez anterior: "+(v.pkg||"–")+" kilos por "+(v.pr||"–"));
+  rp.setAttribute("aria-label","Igual que la vez anterior en "+L.q.nombre+": "+(v.pkg||"–")+" kilos por "+(v.pr||"–"));
   if (reset) $("dzLogSt").textContent="";
   rangoAviso(r.value);
 }
@@ -3163,8 +3193,12 @@ function rangoAviso(val){ const av=$("dzLogAv"), L=S.log, r=parseInt(val,10), to
   av.hidden=false; av.textContent="Pasaste el rango ("+L.q.reps+"). La técnica manda: cortá en "+tope+" y la próxima subí el peso."; }
 $("dzKg").addEventListener("input",e=>logPut("kg",e.target.value.trim()));
 $("dzR").addEventListener("input",e=>logPut("r",e.target.value.trim()));
+function logPutA(campo, val){ if(!S.logA||!window.__dzAnotar) return; window.__dzAnotar(S.logA.q, S.logA.i, campo, val, $("dzLogStA")); }
+$("dzKgA").addEventListener("input",e=>logPutA("kg",e.target.value.trim()));
+$("dzRA").addEventListener("input",e=>logPutA("r",e.target.value.trim()));
+$("dzRepA").onclick=()=>{ if(!S.logA) return; const v=window.__dzSerie(S.logA.q,S.logA.i); if(v.pkg){ $("dzKgA").value=v.pkg; logPutA("kg",v.pkg);} if(v.pr){ $("dzRA").value=v.pr; logPutA("r",v.pr);} };
 $("dzRep").onclick=()=>{ if(!S.log) return; const v=window.__dzSerie(S.log.q,S.log.i); if(v.pkg){ $("dzKg").value=v.pkg; logPut("kg",v.pkg);} if(v.pr){ $("dzR").value=v.pr; logPut("r",v.pr);} };
-function cargar(i){ const q=S.queue[i]; S.idx=i; S.total=q.series; S.rest=q.rest; S.len=q.rest||S.len; S.done=S.fin&&S.fin[i]?q.series:0; presets(); exPaint(); }
+function cargar(i){ const q=S.queue[i]; S.idx=i; S.total=q.series; S.rest=q.rest; S.len=q.rest||S.len; S.done=S.fin&&S.fin[i]?q.series:Math.min(q.series,(S.hechas&&S.hechas[i])||0); presets(); exPaint(); } /* retoma las series que ya habías hecho */
 window.dzCargar=(cola,i)=>{ S.queue=cola.slice(); S.fin={}; S.hechas={}; S.porCerrar=false;
   /* con todos los ejercicios con registro hechos, el día cuenta como completo (también la entrada en calor y el core) */
   const diaListo=cola.some(q=>q.registro) && cola.every(q=>q.hecho||!q.registro);
@@ -3180,6 +3214,17 @@ function terminarEntreno(){
   S.mode="finished"; pistaStop(); S.paused=false;
   if (S.entreno && window.__dzResumen){ S.resumen=window.__dzResumen(S.queue)||{}; S.resumen.min=S.t0?Math.max(1,Math.round((Date.now()-S.t0)/60000)):null; finPaint(); }
   render();
+}
+/* biserie: termina la serie del primero, deja sus casillas a mano y pasa al segundo sin descanso */
+function biserieA(){
+  const ia=S.idx, qa=S.queue[ia], ib=qa.biPar, qb=S.queue[ib];
+  S.justChanged=false; S.log={q:qa, i:S.done}; S.logA=null;
+  S.done=Math.min(S.total,S.done+1); buzz(40);
+  S.hechas=S.hechas||{}; S.hechas[ia]=S.done;
+  if(S.done>=S.total){ S.fin[ia]=true; }
+  if(qb && !S.fin[ib]){ const hb=S.hechas[ib]||0; cargar(ib); S.done=Math.min(S.total,hb); }
+  else { const n=sigIdx(); if(n<0){ if(S.entreno){ S.mode="finished"; S.porCerrar=true; pistaStop(); logPaint(true); render(); return; } terminarEntreno(); return; } cargar(n); }
+  S.mode="idle"; logPaint(true); render();
 }
 /* ejercicio sin descanso (movilidad, activación): "Hecho" y pasa al siguiente */
 function hechoSinDescanso(){ S.fin[S.idx]=true; window.__dzMarca&&window.__dzMarca(S.queue[S.idx]); const n=sigIdx(); if(n<0){ terminarEntreno(); return; } S.prevQ=S.queue[S.idx]; cargar(n); S.mode="idle"; S.justChanged=true; logPaint(false); render(); }
@@ -3266,8 +3311,9 @@ function mover(i, done, atras){
   if(k.mode==="rest"){ S.endAt=k.endAt; S.len=k.len; S.pausaEn=k.pausaEn; }
   /* contador, casillas de la serie, ejercicio y mapa siempre muestran lo mismo */
   const q=S.queue[S.idx]; let nuevoLog=false;
-  if(atras){ S.log = q&&q.anota ? {q, i:Math.max(0,Math.min(S.done,(q.series||1)-1))} : null; nuevoLog=true; }
-  else if(cambia && k.mode!=="rest"){ S.log=null; nuevoLog=true; } /* si el descanso sigue, queda a mano la serie recién hecha */
+  if(atras){ const ii=Math.max(0,Math.min(S.done,(q.series||1)-1)), pa=q&&q.biRol==="B"?S.queue[q.biPar]:null;
+    S.log = q&&q.anota ? {q, i:ii} : null; S.logA = pa&&pa.anota ? {q:pa, i:ii} : null; nuevoLog=true; }
+  else if(cambia){ S.log=null; S.logA=null; nuevoLog=true; } /* cambiaste de ejercicio a mano: las casillas no quedan en el anterior */
   presets(); exPaint(); logPaint(nuevoLog); render();
 }
 function navPaint(nx){
